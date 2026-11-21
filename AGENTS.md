@@ -12,10 +12,11 @@ VideoTube is a platform that allows users to watch, share, like, comment on, upl
   - Refresh token
 - **File Upload:** Multer and Cloudinary
 - **API Testing:** Requestly
+- **Code Formatting:** Prettier
 
 ## Routes
 
-| Route | Method | URL |
-| --- | --- | --- |
-| Root | `GET` | `http://localhost:3000` |
-| Healthcheck | `GET` | `http://localhost:3000/healthcheck` |
+| Route       | Method | URL                                 |
+| ----------- | ------ | ----------------------------------- |
+| Root        | `GET`  | `http://localhost:3000`             |
+| Healthcheck | `GET`  | `http://localhost:3000/healthcheck` |
