@@ -11,7 +11,7 @@ VideoTube is a platform that allows users to watch, share, like, comment on, upl
   - Access token
   - Refresh token
 - **File Upload:** Multer and Cloudinary
-- **API Testing:** Requestly
+- **API Testing:** Postman
 - **Code Formatting:** Prettier
 
 ## Routes

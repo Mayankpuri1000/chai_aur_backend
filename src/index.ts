@@ -4,6 +4,9 @@ import { connectDB } from "./config/dbConfig.js";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 
+// Import routes and controllers
+import { userRouter } from "./routes/user.routes.js";
+
 dotenv.config();
 
 const app = express();
@@ -22,6 +25,9 @@ app.use(express.json({limit: "16kb"}));
 app.use(express.urlencoded({ extended: true, limit: "16kb" }));
 app.use(express.static("public"));
 app.use(cookieParser());
+
+// Routes configuration
+app.use("/api/v1/users", userRouter);
 
 app.get("/", (req, res) => {
   res.send(
