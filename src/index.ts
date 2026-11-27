@@ -1,13 +1,11 @@
+import "dotenv/config";
 import express from "express";
-import dotenv from "dotenv";
 import { connectDB } from "./config/dbConfig.js";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 
 // Import routes and controllers
 import { userRouter } from "./routes/user.routes.js";
-
-dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT;

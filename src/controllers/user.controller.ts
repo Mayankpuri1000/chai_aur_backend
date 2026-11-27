@@ -2,18 +2,21 @@ import { ApiResponse } from "../utils/apiResponse.js";
 import { ApiError } from "../utils/apiError.js";
 import { type Request, type Response } from "express";
 import User from "../models/user.model.js";
-import { uploadOnCloudinary } from "../utils/cloudinary.js";
+import { removeLocalFile, uploadOnCloudinary } from "../utils/cloudinary.js";
 
 export const registerUser = async (req: Request, res: Response) => {
+  const files = req.files && !Array.isArray(req.files) ? req.files : undefined;
+  const avatarLocalPath = files?.avatar?.[0]?.path;
+  const coverImageLocalPath = files?.coverImage?.[0]?.path;
+
   try {
     // 1. Get user details from frontend
-    const { fullName, email, username, password } = req.body;
-    console.log("email: ", email);
+    const { fullName, email, username, password } = req.body ?? {};
 
-    // 2. Validation - Not empty
+    // 2. Validation - Not empty (also catches fields that are missing entirely)
     if (
       [fullName, email, username, password].some(
-        (field) => field?.trim() === "",
+        (field) => typeof field !== "string" || field.trim() === "",
       )
     ) {
       throw new ApiError(400, "All fields are required");
@@ -21,29 +24,26 @@ export const registerUser = async (req: Request, res: Response) => {
 
     // 3. Check if user already exists: username or email
     const existedUser = await User.findOne({
-      $or: [{ email }, { username }],
+      $or: [{ email }, { username: username.toLowerCase() }],
     });
 
     if (existedUser) {
       throw new ApiError(409, "User with email or username already exists");
     }
 
-    // 4. Check for images, coverImage and avatar
-    const files =
-      req.files && !Array.isArray(req.files) ? req.files : undefined;
-    const avatarLocalPath = files?.avatar?.[0]?.path;
-    const coverImageLocalPath = files?.coverImage?.[0]?.path;
-
-    if (!avatarLocalPath || !coverImageLocalPath) {
-      throw new ApiError(400, "Avatar and Cover Image are required.");
+    // 4. Check for images: avatar is required, coverImage is optional
+    if (!avatarLocalPath) {
+      throw new ApiError(400, "Avatar is required.");
     }
 
-    // 5. Upload them to cloudinary
+    // 5. Upload them to cloudinary (coverImage only if one was sent)
     const avatar = await uploadOnCloudinary(avatarLocalPath);
-    const coverImage = await uploadOnCloudinary(coverImageLocalPath);
+    const coverImage = coverImageLocalPath
+      ? await uploadOnCloudinary(coverImageLocalPath)
+      : null;
 
     if (!avatar) {
-      throw new ApiError(400, "Avatar is required.");
+      throw new ApiError(500, "Failed to upload avatar.");
     }
 
     // 6. Create user object - create entry in database
@@ -62,17 +62,19 @@ export const registerUser = async (req: Request, res: Response) => {
     );
 
     // 8. Check for user creation
-    if(!createdUser){
-        throw new ApiError(500, "Something went wrong while registering a user")
+    if (!createdUser) {
+      throw new ApiError(500, "Something went wrong while registering a user");
     }
 
+    console.log(req.files)
     // 9. Return the response
-    return res.status(201).json(
-        new ApiResponse(201, createdUser, "User registered successfully")
-    )
-    
-  } catch (error) {
-    throw new ApiError(500, "Something went wrong!!!");
+    return res
+      .status(201)
+      .json(new ApiResponse(201, createdUser, "User registered successfully"));
+  } finally {
+    // If we bailed out before uploading, don't leave temp files lying around
+    removeLocalFile(avatarLocalPath);
+    removeLocalFile(coverImageLocalPath);
   }
 };
 
