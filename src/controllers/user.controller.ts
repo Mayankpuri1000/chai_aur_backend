@@ -4,6 +4,27 @@ import { type Request, type Response } from "express";
 import User from "../models/user.model.js";
 import { removeLocalFile, uploadOnCloudinary } from "../utils/cloudinary.js";
 
+export const generateAuthTokens = async (userId: string): Promise<{ accessToken: string; refreshToken: string }> => {
+  try {
+    const user = await User.findById(userId);
+   
+    const tokenUser = user as typeof user & {
+      generateAccessToken: () => string;
+      generateRefreshToken: () => string;
+    };
+
+    const accessToken = tokenUser.generateAccessToken();
+    const refreshToken = tokenUser.generateRefreshToken();
+
+    tokenUser.refreshToken = refreshToken;
+    await tokenUser.save({ validateBeforeSave: false });
+    return { accessToken, refreshToken };
+
+  } catch (error) {
+    throw new ApiError(500, "Something went wrong while generating access and refresh tokens");
+  }
+} 
+
 export const registerUser = async (req: Request, res: Response) => {
   const files = req.files && !Array.isArray(req.files) ? req.files : undefined;
   const avatarLocalPath = files?.avatar?.[0]?.path;
@@ -78,4 +99,40 @@ export const registerUser = async (req: Request, res: Response) => {
   }
 };
 
-export const loginUser = async (req: Request, res: Response) => {};
+export const loginUser = async (req: Request, res: Response) => {
+  // 1. Get user details (email, password) from user
+  const {email, password} = req.body ?? {};
+
+  // 2. Check for the email
+  if( !email ){
+    throw new ApiError(400, "Email is required");
+  }
+
+  // 3. Find the user
+  const user = await User.findOne({email});
+
+  if(!user){
+    throw new ApiError(404, "User not found");
+  }
+
+  // 4. Password check
+  const passwordUser = user as typeof user & {
+    isPasswordCorrect: (password: string) => Promise<boolean>;
+  };
+  const isPasswordValid = await passwordUser.isPasswordCorrect(password);
+
+  if (!isPasswordValid) {
+    throw new ApiError(401, "Please enter the correct password");
+  }
+
+  // 5. Generate Access and Refresh Token
+  const { accessToken, refreshToken } = await generateAuthTokens(
+    user._id.toString(),
+  );
+
+  // 6. Send cookies
+  const loggedInUser = await User.findById(user._id).select("-password -refreshToken") // Another db call
+
+  const options = {} 
+  // 7. Return the response
+};
