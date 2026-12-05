@@ -4,10 +4,12 @@ import { type Request, type Response } from "express";
 import User from "../models/user.model.js";
 import { removeLocalFile, uploadOnCloudinary } from "../utils/cloudinary.js";
 
-export const generateAuthTokens = async (userId: string): Promise<{ accessToken: string; refreshToken: string }> => {
+export const generateAuthTokens = async (
+  userId: string,
+): Promise<{ accessToken: string; refreshToken: string }> => {
   try {
     const user = await User.findById(userId);
-   
+
     const tokenUser = user as typeof user & {
       generateAccessToken: () => string;
       generateRefreshToken: () => string;
@@ -18,12 +20,15 @@ export const generateAuthTokens = async (userId: string): Promise<{ accessToken:
 
     tokenUser.refreshToken = refreshToken;
     await tokenUser.save({ validateBeforeSave: false });
-    return { accessToken, refreshToken };
 
+    return { accessToken, refreshToken };
   } catch (error) {
-    throw new ApiError(500, "Something went wrong while generating access and refresh tokens");
+    throw new ApiError(
+      500,
+      "Something went wrong while generating access and refresh tokens",
+    );
   }
-} 
+};
 
 export const registerUser = async (req: Request, res: Response) => {
   const files = req.files && !Array.isArray(req.files) ? req.files : undefined;
@@ -87,7 +92,7 @@ export const registerUser = async (req: Request, res: Response) => {
       throw new ApiError(500, "Something went wrong while registering a user");
     }
 
-    console.log(req.files)
+    console.log(req.files);
     // 9. Return the response
     return res
       .status(201)
@@ -101,17 +106,17 @@ export const registerUser = async (req: Request, res: Response) => {
 
 export const loginUser = async (req: Request, res: Response) => {
   // 1. Get user details (email, password) from user
-  const {email, password} = req.body ?? {};
+  const { email, password } = req.body ?? {};
 
   // 2. Check for the email
-  if( !email ){
+  if (!email) {
     throw new ApiError(400, "Email is required");
   }
 
   // 3. Find the user
-  const user = await User.findOne({email});
+  const user = await User.findOne({ email });
 
-  if(!user){
+  if (!user) {
     throw new ApiError(404, "User not found");
   }
 
@@ -119,6 +124,7 @@ export const loginUser = async (req: Request, res: Response) => {
   const passwordUser = user as typeof user & {
     isPasswordCorrect: (password: string) => Promise<boolean>;
   };
+
   const isPasswordValid = await passwordUser.isPasswordCorrect(password);
 
   if (!isPasswordValid) {
@@ -131,8 +137,47 @@ export const loginUser = async (req: Request, res: Response) => {
   );
 
   // 6. Send cookies
-  const loggedInUser = await User.findById(user._id).select("-password -refreshToken") // Another db call
+  const loggedInUser = await User.findById(user._id).select(
+    "-password -refreshToken",
+  ); // Another db call
 
-  const options = {} 
+  const options = {
+    httpOnly: true,
+    secure: true,
+  };
   // 7. Return the response
+  // * Main response sent to the user
+  return res
+    .status(200)
+    .cookie("accessToken", accessToken, options)
+    .cookie("refreshToken", refreshToken, options)
+    .json(
+      new ApiResponse(
+        200,
+        { user: loggedInUser, accessToken, refreshToken },
+        "User logged in successfully",
+      ),
+    );
 };
+
+export const logOutUser = async (req: Request, res: Response) => {
+    await User.findByIdAndUpdate(
+      (req as Request & { user: { _id: string } }).user._id,
+      {
+        $set: {refreshToken: undefined}
+      }, {
+        new: true
+      }
+    );
+
+    const options = {
+      httpOnly: true,
+      secure: true,
+    };
+
+    return res
+      .status(200)
+      .clearCookie("accessToken", options)
+      .clearCookie("refreshToken", options)
+      .json(new ApiResponse(200, null, "User logged out successfully"));
+}
