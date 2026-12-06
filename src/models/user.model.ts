@@ -89,7 +89,7 @@ userSchema.methods.generateAccessToken = function (): string {
     process.env.ACCESS_TOKEN_SECRET!,
     {
       expiresIn: process.env
-        .ACCESS_TOKEN_EXPIRATION as jwt.SignOptions["expiresIn"],
+        .ACCESS_TOKEN_EXPIRY as jwt.SignOptions["expiresIn"],
     },
   );
 };
@@ -101,7 +101,7 @@ userSchema.methods.generateRefreshToken = function (): string {
     },
     process.env.REFRESH_TOKEN_SECRET!,
     {
-      expiresIn: process.env.REFRESH_TOKEN_EXPIRATION as jwt.SignOptions["expiresIn"],
+      expiresIn: process.env.REFRESH_TOKEN_EXPIRY as jwt.SignOptions["expiresIn"],
     },
   );
 };
