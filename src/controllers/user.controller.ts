@@ -3,6 +3,7 @@ import { ApiError } from "../utils/apiError.js";
 import { type Request, type Response } from "express";
 import User from "../models/user.model.js";
 import { removeLocalFile, uploadOnCloudinary } from "../utils/cloudinary.js";
+import jwt from "jsonwebtoken";
 
 export const generateAuthTokens = async (
   userId: string,
@@ -180,4 +181,51 @@ export const logOutUser = async (req: Request, res: Response) => {
       .clearCookie("accessToken", options)
       .clearCookie("refreshToken", options)
       .json(new ApiResponse(200, null, "User logged out successfully"));
+}
+
+export const refreshAuthToken = async (req: Request, res: Response) => {
+  const incomingRefreshToken = req.cookies.refreshToken || req.body.refreshToken || req.headers["x-refresh-token"];
+
+  if(!incomingRefreshToken || typeof incomingRefreshToken !== "string") {
+    throw new ApiError(400, "Refresh token is required");
+  }
+
+  try {
+    const decodedToken = jwt.verify(incomingRefreshToken, process.env.REFRESH_TOKEN_SECRET as string);
+  
+    if (typeof decodedToken === "string" || !("id" in decodedToken)) {
+      throw new ApiError(401, "Invalid refresh token");
+    }
+  
+    const user = await User.findById(decodedToken?.id);
+  
+    if(!user){
+      throw new ApiError(401, "Invalid refresh token");
+    }
+  
+    if(user.refreshToken !== incomingRefreshToken){
+      throw new ApiError(401, "Refresh Token expired. Please login again.");
+    }
+  
+    const options = {
+      httpOnly: true,
+      secure: true,
+    }
+  
+    const { accessToken, refreshToken } = await generateAuthTokens(user._id.toString());
+  
+    return res
+      .status(200)
+      .cookie("accessToken", accessToken, options)
+      .cookie("refreshToken", refreshToken, options)
+      .json(
+        new ApiResponse(
+          200,
+          { accessToken, refreshToken },
+          "Access and Refresh tokens generated successfully",
+        ),
+      );
+  } catch (error) {
+      throw new ApiError(401, "Invalid refresh token");
+  }
 }
