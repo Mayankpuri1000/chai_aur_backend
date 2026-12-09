@@ -229,3 +229,48 @@ export const refreshAuthToken = async (req: Request, res: Response) => {
       throw new ApiError(401, "Invalid refresh token");
   }
 }
+
+export const changePassword = async (req: Request, res: Response) => {
+  const { oldPassword, newPassword } = req.body ?? {};
+
+  if (!oldPassword || !newPassword) {
+    throw new ApiError(400, "Both old and new passwords are required");
+  }
+
+  const userId = (req as Request & { user: { _id: string } }).user._id;
+  const user = await User.findById(userId);
+
+  if (!user) {
+    throw new ApiError(404, "User not found");
+  }
+
+  const passwordUser = user as typeof user & {
+    isPasswordCorrect: (password: string) => Promise<boolean>;
+  };
+
+  const isOldPasswordValid = await passwordUser.isPasswordCorrect(oldPassword);
+
+  if (!isOldPasswordValid) {
+    throw new ApiError(401, "Old password is incorrect");
+  }
+
+  user.password = newPassword;
+  await user.save({ validateBeforeSave: false });
+
+  return res
+    .status(200)
+    .json(new ApiResponse(200, null, "Password changed successfully"));
+};
+
+export const getCurrentUser = async (req: Request, res: Response) => {
+  const userId = (req as Request & { user: { _id: string } }).user._id;
+  const user = await User.findById(userId).select("-password -refreshToken");
+
+  if (!user) {
+    throw new ApiError(404, "User not found");
+  }
+
+  return res
+    .status(200)
+    .json(new ApiResponse(200, user, "Current user fetched successfully"));
+};
