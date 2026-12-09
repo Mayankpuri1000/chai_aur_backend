@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { loginUser, logOutUser, refreshAuthToken, registerUser } from "../controllers/user.controller.js";
+import { changePassword, getCurrentUser, loginUser, logOutUser, refreshAuthToken, registerUser } from "../controllers/user.controller.js";
 import { upload } from "../middlewares/multer.middleware.js";
 import { verifyJWT } from "../middlewares/auth.middleware.js";
 
@@ -19,3 +19,7 @@ userRouter.post("/login", loginUser);
 userRouter.post("/logout", verifyJWT, logOutUser);
 
 userRouter.post("/refresh-token", refreshAuthToken);
+
+userRouter.post("/forgot-password", changePassword);
+
+userRouter.get("/:id", getCurrentUser);
